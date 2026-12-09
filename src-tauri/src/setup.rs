@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 use crate::adb::Adb;
-use crate::device::{self, ASK_BRAILLE_DISPLAY, HOOK, LAUNCHER};
+use crate::device::{self, HOOK, LAUNCHER};
 
 const PAYLOAD: &str = "/data/local/tmp/satellite";
 /// Where what the installer downloaded goes: setup checks these as it checks its own downloads (signatures and
@@ -23,7 +23,52 @@ const LSPOSED_URL: &str =
     "https://github.com/LSPosed/LSPosed/releases/download/v1.9.2/LSPosed-v1.9.2-7024-zygisk-release.zip";
 const LSPOSED_VERSION: u32 = 7024;
 const HOOK_URL: &str = "https://github.com/emassey0135/satellite-hook/releases/latest/download/satellite-hook.apk";
-const BACKTALK_URL: &str = "https://github.com/trypsynth/backtalk/releases/download/dev/backtalk.apk";
+
+/// The screen reader for Android apps, which uses the Orbit's keys as its braille display.
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Reader {
+    #[default]
+    Backtalk,
+    /// A fork of Backtalk, with scripts in Lua.
+    Sandfly,
+}
+
+impl Reader {
+    /// How setup on the device names it, and the start of its APK's name.
+    fn id(self) -> &'static str {
+        match self {
+            Reader::Backtalk => "backtalk",
+            Reader::Sandfly => "sandfly",
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Reader::Backtalk => "Backtalk",
+            Reader::Sandfly => "SandFly",
+        }
+    }
+
+    fn package(self) -> &'static str {
+        match self {
+            Reader::Backtalk => "fyi.quin.backtalk",
+            Reader::Sandfly => "io.github.aaron_gh.sandfly",
+        }
+    }
+
+    /// The same as setup downloads on the device (Reader in the launcher).
+    fn url(self) -> &'static str {
+        match self {
+            Reader::Backtalk => "https://github.com/trypsynth/backtalk/releases/download/dev/backtalk.apk",
+            Reader::Sandfly => "https://github.com/aaron-gh/SandFly/releases/latest/download/sandfly.apk",
+        }
+    }
+
+    fn apk(self) -> String {
+        format!("{}.apk", self.id())
+    }
+}
 
 /// The user's choices.
 #[derive(Deserialize)]
@@ -33,10 +78,23 @@ pub struct Options {
     pub turn_off_dnd: bool,
     /// A language tag such as en-US, or none to leave the language alone.
     pub locale: Option<String>,
+    #[serde(default)]
+    pub reader: Reader,
     pub launcher_apk: Option<PathBuf>,
     pub hook_apk: Option<PathBuf>,
     pub backtalk_apk: Option<PathBuf>,
+    pub sandfly_apk: Option<PathBuf>,
     pub lsposed_zip: Option<PathBuf>,
+}
+
+impl Options {
+    /// The user's own APK of the chosen screen reader, if they gave one.
+    fn reader_apk(&self) -> &Option<PathBuf> {
+        match self.reader {
+            Reader::Backtalk => &self.backtalk_apk,
+            Reader::Sandfly => &self.sandfly_apk,
+        }
+    }
 }
 
 /// What the installer tells the user as setup goes.
@@ -92,9 +150,10 @@ fn start(
 ) -> Result<(), String> {
     let serial = device::find(adb, serialno).ok_or("The Orbit isn't connected any more.")?;
 
+    let reader_apk = options.reader.apk();
     let files = [
         (&options.hook_apk, "satellite-hook.apk"),
-        (&options.backtalk_apk, "backtalk.apk"),
+        (options.reader_apk(), reader_apk.as_str()),
         (&options.lsposed_zip, "lsposed.zip"),
     ];
     if files.iter().any(|(path, _)| path.is_some()) {
@@ -173,8 +232,10 @@ fn start(
     // Only what setup writes from here on is reported.
     let mut seen = log_lines(adb, &serial).map(|l| l.len()).unwrap_or(0);
     let mut start = format!(
-        "am start-foreground-service -n {LAUNCHER}/.SetupService --ez google_play {} --ez turn_off_dnd {}",
-        options.google_play, options.turn_off_dnd
+        "am start-foreground-service -n {LAUNCHER}/.SetupService --ez google_play {} --ez turn_off_dnd {} --es reader {}",
+        options.google_play,
+        options.turn_off_dnd,
+        options.reader.id()
     );
     if let Some(locale) = options.locale.as_deref().filter(|l| is_language_tag(l)) {
         start.push_str(&format!(" --es locale {locale}"));
@@ -289,13 +350,19 @@ fn download_for_setup(adb: &Adb, serial: &str, options: &Options, report: &dyn F
         .and_then(|v| v.trim().parse::<u32>().ok())
         .is_some_and(|v| v >= LSPOSED_VERSION);
     let hook_installed = adb.shell(serial, &format!("pm path {HOOK}")).text.contains("package:");
-    let backtalk_ready = adb
+    // Only a screen reader with its braille display API has the question about whether an app may be its display.
+    let reader = options.reader;
+    let reader_ready = adb
         .shell(
             serial,
-            &format!("cmd package query-activities -a {ASK_BRAILLE_DISPLAY}"),
+            &format!(
+                "cmd package query-activities -a {}.action.ASK_BRAILLE_DISPLAY",
+                reader.package()
+            ),
         )
         .text
-        .contains("packageName=fyi.quin.backtalk");
+        .contains(&format!("packageName={}", reader.package()));
+    let reader_apk = reader.apk();
     let wanted = [
         (
             !lsposed_installed && options.lsposed_zip.is_none(),
@@ -310,10 +377,10 @@ fn download_for_setup(adb: &Adb, serial: &str, options: &Options, report: &dyn F
             "the Satellite hook",
         ),
         (
-            !backtalk_ready && options.backtalk_apk.is_none(),
-            BACKTALK_URL,
-            "backtalk.apk",
-            "Backtalk",
+            !reader_ready && options.reader_apk().is_none(),
+            reader.url(),
+            reader_apk.as_str(),
+            reader.name(),
         ),
     ];
     let mut got = Vec::new();
