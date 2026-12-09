@@ -106,7 +106,9 @@ When setup says it is complete, the Satellite Launcher is the Orbit's home scree
   Updates, in the Tools folder, to check now, and to install them. Backtalk and SandFly update themselves.
 - **Orbit's updates** keep working as before, and Satellite carries on afterwards.
 - **Switching between Backtalk and SandFly:** choose Android Screen Reader, in the Satellite Launcher's Settings folder.
-  Setup runs again on the Orbit, downloads the other one if it isn't installed, and asks the same two questions.
+  Setup runs again on the Orbit, downloads the other one if it isn't installed, and asks the same two questions the
+  first time you use it.
+- **If Backtalk or SandFly crashes,** the Satellite Launcher starts it again if Android doesn't.
 - **Connecting a computer you haven't used with the Orbit before:** the Orbit asks whether to allow USB debugging from
   it, in a question Backtalk or SandFly reads. Choose Allow.
 
