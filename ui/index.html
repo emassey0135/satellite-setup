@@ -10,8 +10,8 @@
 <body>
   <main>
     <h1>Satellite Setup</h1>
-    <p>Sets up Satellite on an Orbit Speak or Orbit Player: the Satellite Launcher, the Satellite hook, and Backtalk
-      using the Orbit's keys. The Orbit does most of the work itself, restarting along the way, and says what it is
+    <p>Sets up Satellite on an Orbit Speak or Orbit Player: the Satellite Launcher, the Satellite hook, and a screen
+      reader for Android apps, Backtalk or SandFly, using the Orbit's keys. The Orbit does most of the work itself, restarting along the way, and says what it is
       doing.</p>
 
     <section aria-labelledby="connect-heading">
@@ -47,6 +47,17 @@
 
     <section aria-labelledby="choices-heading">
       <h2 id="choices-heading">2. Choose what setup does</h2>
+      <fieldset id="reader">
+        <legend>Screen reader for Android apps (you can switch later, in the launcher's Settings)</legend>
+        <div class="check">
+          <input id="reader-backtalk" type="radio" name="reader" value="backtalk" checked>
+          <label for="reader-backtalk">Backtalk</label>
+        </div>
+        <div class="check">
+          <input id="reader-sandfly" type="radio" name="reader" value="sandfly">
+          <label for="reader-sandfly">SandFly, a fork of Backtalk with scripts in Lua (a larger download)</label>
+        </div>
+      </fieldset>
       <div class="check">
         <input id="google-play" type="checkbox" checked>
         <label for="google-play">Turn on Google Play where it was turned off</label>
@@ -79,6 +90,7 @@
         <div class="file" data-option="launcherApk" data-name="Satellite Launcher APK" data-ext="apk"></div>
         <div class="file" data-option="hookApk" data-name="Satellite hook APK" data-ext="apk"></div>
         <div class="file" data-option="backtalkApk" data-name="Backtalk APK" data-ext="apk"></div>
+        <div class="file" data-option="sandflyApk" data-name="SandFly APK" data-ext="apk"></div>
         <div class="file" data-option="lsposedZip" data-name="LSPosed zip" data-ext="zip"></div>
       </fieldset>
     </section>

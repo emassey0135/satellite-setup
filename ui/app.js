@@ -169,7 +169,8 @@ function addProgress(progress) {
 
 function setBusy(value) {
   busy = value;
-  for (const id of ['device', 'pair', 'connect', 'google-play', 'turn-off-dnd', 'language', 'other-language']) {
+  for (const id of ['device', 'pair', 'connect', 'google-play', 'turn-off-dnd', 'language', 'other-language',
+    'reader-backtalk', 'reader-sandfly']) {
     $(id).disabled = value || (id === 'device' && devices.length === 0);
   }
   updateButtons();
@@ -192,9 +193,11 @@ async function setUp() {
       googlePlay: $('google-play').checked,
       turnOffDnd: $('turn-off-dnd').checked,
       locale: tag,
+      reader: document.querySelector('input[name="reader"]:checked').value,
       launcherApk: files.launcherApk || null,
       hookApk: files.hookApk || null,
       backtalkApk: files.backtalkApk || null,
+      sandflyApk: files.sandflyApk || null,
       lsposedZip: files.lsposedZip || null,
     },
   }).catch((e) => { addProgress({ kind: 'stopped', text: String(e) }); setBusy(false); });
